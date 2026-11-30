@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Железная дорога — афинные преобразования</title>
+<style>
+  :root { color-scheme: dark; font-family: "Segoe UI", Arial, sans-serif; color: #e2e8f0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 20% -10%, #1c2b45 0%, #0f172a 55%) fixed; }
+  main { width: min(100% - 32px, 1000px); margin: 36px auto; }
+  h1 { margin: 0 0 4px; font-size: 26px; font-weight: 700; letter-spacing: .3px; }
+  h1 .amber { color: #f59e0b; }
+  .subtitle { margin: 0 0 20px; color: #94a3b8; font-size: 14px; }
+  .panel { background: #16213a; border: 1px solid #2b3a5c; border-radius: 14px; padding: 22px;
+           box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .controls { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+  label { display: grid; gap: 7px; font-size: 13px; color: #94a3b8; text-transform: uppercase; letter-spacing: .6px; }
+  input { width: min(380px, calc(100vw - 70px)); height: 42px; padding: 0 13px; border: 1px solid #3b4c70;
+          border-radius: 999px; background: #0f172a; color: #f1f5f9; font: inherit; font-size: 16px;
+          letter-spacing: 3px; text-transform: uppercase; outline: none; }
+  input:focus { border-color: #f59e0b; }
+  button { height: 42px; padding: 0 22px; border: 0; border-radius: 999px; background: #f59e0b; color: #1a1205;
+           font: inherit; font-weight: 700; cursor: pointer; transition: background .15s; }
+  button:hover { background: #fbbf24; }
+  .examples { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .examples button { height: 30px; padding: 0 14px; font-size: 12.5px; font-weight: 600; background: transparent;
+                     color: #f59e0b; border: 1px solid #75561c; }
+  .examples button:hover { background: rgba(245,158,11,.12); }
+  .hint { margin: 14px 0 0; font-size: 13px; color: #94a3b8; }
+  .hint code { color: #fcd34d; }
+  .error { min-height: 18px; margin-top: 8px; color: #f87171; font-size: 14px; }
+  .canvas-wrap { margin-top: 14px; overflow: hidden; border: 1px solid #2b3a5c; border-radius: 10px;
+                 background: #fff; box-shadow: inset 0 0 0 1px #e5e7eb; }
+  canvas { display: block; width: 100%; height: 470px; }
+  h2 { margin: 28px 0 10px; font-size: 17px; color: #f1f5f9; }
+  .chain { margin-top: 14px; font-size: 14px; color: #cbd5e1; }
+  .chain b { color: #fcd34d; letter-spacing: .5px; }
+  .matrix-list { display: grid; gap: 14px; margin-top: 14px; }
+  .matrix-row { display: flex; align-items: center; gap: 16px; padding: 10px 12px; background: #101a30;
+                border: 1px solid #263453; border-radius: 10px; flex-wrap: wrap; }
+  .matrix-row strong { min-width: 46px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+                       background: #f59e0b; color: #1a1205; border-radius: 8px; font-size: 15px; }
+  .mats { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+  .labeled { display: inline-flex; align-items: center; gap: 7px; font: 13px ui-monospace, Consolas, monospace; }
+  .labeled b { color: #fcd34d; font-weight: 700; }
+  /* настоящие скобки матрицы */
+  .mat { position: relative; display: inline-flex; flex-direction: column; padding: 3px 10px; }
+  .mat::before, .mat::after { content: ''; position: absolute; top: 0; bottom: 0; width: 5px; }
+  .mat::before { left: 0; border: 1.5px solid #94a3b8; border-right: 0; }
+  .mat::after { right: 0; border: 1.5px solid #94a3b8; border-left: 0; }
+  .mrow { display: grid; grid-template-columns: repeat(3, minmax(46px, auto)); gap: 1px 8px; }
+  .mrow span { text-align: right; font: 12.5px/1.45 ui-monospace, Consolas, monospace; color: #e2e8f0; }
+  @media (max-width: 560px) {
+    main { width: min(100% - 20px, 1000px); margin: 20px auto; }
+    .panel { padding: 15px; }
+    h1 { font-size: 21px; }
+    canvas { height: 390px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>🚂 Железная <span class="amber">дорога</span></h1>
+  <p class="subtitle">построение пути афинными преобразованиями спрайтов</p>
+  <section class="panel">
+    <div class="controls">
+      <label for="route">Последовательность блоков</label>
+      <input id="route" value="LFRR" aria-label="Последовательность блоков">
+      <button id="draw">Нарисовать</button>
+    </div>
+    <div class="examples">
+      <button data-ex="LLLLLLLL">LLLLLLLL</button>
+      <button data-ex="RRRRRRRR">RRRRRRRR</button>
+      <button data-ex="LFRR">LFRR</button>
+      <button data-ex="LFRRLLRFLFR">LFRRLLRFLFR</button>
+    </div>
+    <p class="hint">L — поворот влево, F — прямо, R — поворот вправо. Canvas 2D: спрайты — растровые PNG,
+      белый цвет преобразуется в прозрачность, матрица применяется через <code>setTransform</code>.</p>
+    <div class="error" id="error" aria-live="polite"></div>
+    <div class="canvas-wrap"><canvas id="track"></canvas></div>
+
+    <p class="chain" id="chain"></p>
+
+    <h2>Аффинные преобразования</h2>
+    <p class="hint">
+      <b>B</b> — матрица, ставящая спрайт в начало координат (вход стыка в точку (0, 0), ось X — по ходу пути).
+      <b>A</b> — сдвиг из начала координат на позицию элемента (для F — параллельный перенос, для L и R — перенос + поворот на ∓45°).
+      Итоговая матрица блока <b>M</b> = A₁ · A₂ · … · Aᵢ₋₁ · Bᵢ — именно она передаётся в <code>setTransform</code>.
+    </p>
+    <div class="matrix-list" id="matrices"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ====== Геометрия спрайтов, измеренная по исходному PNG из задания ======
+   entry — точка входа стыка (пиксели спрайта), exit — точка выхода.
+   exit сдвинута на 2px ВНУТРЬ стыка: небольшой нахлёст убирает щели на сгибах. */
+const SPRITES = {
+  L: { src: "data:image/png;base64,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", entry: [0, 61],   exit: [120.20, 11.30], angle: -45 },
+  F: { src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAAfCAYAAAARB2hWAAABlElEQVR4nO2az6qCUBDGxz/lSgi3YWsJNz1FT9C2jT1J0Pv4JC18hdy5K9KM9FyO3eJC4BxuNbj4fnBQ4fMg53OccZQ2m40iIgz6/hqUZak4rF8xEOB2u5HjOL0aW+JCwB3b5pcbhgiiFP8wgiGCWJbOEP3AEOEcwgFDBGnbltXAEEGQQwaG67qsBhEiCMregZGmKat5eVPXLoZh2G0Ph8OzMtDHJkkJ/J/9fk90uVxUVVXPUde1appGtW3bDb2/2+3Q6yKZfp+lG1qcczpKRqPRG94DU+xPlWtA0BCT6gB8BqOV5lrGwOymHo/HvM5gLjqdTiYy0IOuUK/XK3G4RVF0OUKfoCOhaZquK5nnOZ3PZ/J9n9brNTsReJ/tdvv6HgK+R5IktFwuuxteB8EjAHQFG0VRN/jmCvgYi8WCVqtVrwbl08CAIYKg2zswTKosRIggaL8PjCAIWA0iRJA4jlkNDBEEOWRgTCYTVoMIEaSua1bjTqdT8jyPZrMZHY/H+2dEQN8gyzKaz+fP48d3pr9/NP4AvB5mG9FxUlIAAAAASUVORK5CYII=", entry: [0, 15.5], exit: [ 89.0,  15.5 ], angle:   0 },
+  R: { src: "data:image/png;base64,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", entry: [0, 14],   exit: [120.18, 63.68], angle: +45 },
+};
+
+/* ====== Матрицы 2x3 {a,b,c,d,e,f} ≡ [[a,c,e],[b,d,f],[0,0,1]] ====== */
+const I   = () => ({a:1,b:0,c:0,d:1,e:0,f:0});
+const Tr  = (x,y) => ({a:1,b:0,c:0,d:1,e:x,f:y});
+const Rot = deg => { const r = deg*Math.PI/180, c = Math.cos(r), s = Math.sin(r);
+                     return {a:c,b:s,c:-s,d:c,e:0,f:0}; };
+/* m1·m2 : сначала применяется m2, затем m1 */
+const mul = (m1, m2) => ({
+  a: m1.a*m2.a + m1.c*m2.b,  c: m1.a*m2.c + m1.c*m2.d,  e: m1.a*m2.e + m1.c*m2.f + m1.e,
+  b: m1.b*m2.a + m1.d*m2.b,  d: m1.b*m2.c + m1.d*m2.d,  f: m1.b*m2.e + m1.d*m2.f + m1.f,
+});
+const applyM = (m, x, y) => [m.a*x + m.c*y + m.e, m.b*x + m.d*y + m.f];
+
+for (const k in SPRITES) {
+  const s = SPRITES[k];
+  s.B = Tr(-s.entry[0], -s.entry[1]);                                     // в начало координат
+  s.A = mul(Tr(s.exit[0]-s.entry[0], s.exit[1]-s.entry[1]), Rot(s.angle)); // сдвиг элемента
+}
+
+/* ====== Белый -> прозрачность (требование задания) ====== */
+function whiteToAlpha(img) {
+  const c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const m = Math.min(p[i], p[i+1], p[i+2]);
+    if (m >= 245) { p[i+3] = 0; continue; }
+    const a = 255 - m;
+    p[i]   = Math.min(255, (p[i]   - m) * 255 / a);
+    p[i+1] = Math.min(255, (p[i+1] - m) * 255 / a);
+    p[i+2] = Math.min(255, (p[i+2] - m) * 255 / a);
+    p[i+3] = a;
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+function loadAll() {
+  return Promise.all(Object.entries(SPRITES).map(([k, s]) => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => { s.img = whiteToAlpha(im); res(); };
+    im.onerror = () => rej(new Error("не удалось загрузить спрайт " + k));
+    im.src = s.src;
+  })));
+}
+
+/* ====== Построение цепочки ====== */
+function buildRoute(route) {
+  let frame = I();
+  const segments = [];
+  for (const letter of route) {
+    const s = SPRITES[letter];
+    segments.push({ letter, B: s.B, A: s.A, M: mul(frame, s.B) });
+    frame = mul(frame, s.A);
+  }
+  return segments;
+}
+
+/* цепочка матриц «как в методичке»: B, RB, FRB, LFRB (сборка с конца строки) */
+function chainProducts(route) {
+  const out = [];
+  for (let j = 0; j < route.length; j++)
+    out.push(route.slice(route.length - 1 - j, route.length - 1) + "B");
+  return out;
+}
+
+/* ====== Отрисовка ====== */
+const canvas = document.getElementById("track");
+const ctx = canvas.getContext("2d");
+const input = document.getElementById("route");
+const errorBox = document.getElementById("error");
+
+function resizeCanvas() {
+  const scale = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.round(rect.width * scale);
+  canvas.height = Math.round(rect.height * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+
+function drawRoute() {
+  resizeCanvas();
+  errorBox.textContent = "";
+  const route = input.value.toUpperCase().replace(/[\s,]+/g, "");
+  if (!route || [...route].some(l => !SPRITES[l])) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    document.getElementById("matrices").innerHTML = "";
+    document.getElementById("chain").textContent = "";
+    errorBox.textContent = "Введите строку из символов L, F и R.";
+    return;
+  }
+  const segments = buildRoute(route);
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+
+  const bounds = [];
+  for (const seg of segments) {
+    const im = SPRITES[seg.letter].img;
+    for (const [px, py] of [[0,0],[im.width,0],[0,im.height],[im.width,im.height]])
+      bounds.push(applyM(seg.M, px, py));
+  }
+  const minX = Math.min(...bounds.map(p=>p[0])), maxX = Math.max(...bounds.map(p=>p[0]));
+  const minY = Math.min(...bounds.map(p=>p[1])), maxY = Math.max(...bounds.map(p=>p[1]));
+  const padding = 34;
+  const scale = Math.min((width - padding*2) / Math.max(maxX - minX, 1),
+                         (height - padding*2) / Math.max(maxY - minY, 1), 1.25);
+  const offsetX = (width - (maxX - minX)*scale)/2 - minX*scale;
+  const offsetY = (height - (maxY - minY)*scale)/2 - minY*scale;
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, width, height);
+  for (const seg of segments) {
+    const M = seg.M;
+    ctx.setTransform(scale*M.a, scale*M.b, scale*M.c, scale*M.d,
+                     offsetX + scale*M.e, offsetY + scale*M.f);
+    ctx.drawImage(SPRITES[seg.letter].img, 0, 0);
+  }
+  ctx.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
+  showMatrices(segments, route);
+}
+
+/* ====== Матрицы как матрицы ====== */
+const fmt = v => (Math.abs(v) < 5e-10 ? 0 : +v.toFixed(2)).toString();
+function matHTML(M) {
+  const rows = [[M.a, M.c, M.e], [M.b, M.d, M.f], [0, 0, 1]];
+  return '<span class="mat">' + rows.map(r =>
+    '<span class="mrow">' + r.map(v => `<span>${fmt(v)}</span>`).join("") + '</span>'
+  ).join("") + '</span>';
+}
+const labeled = (name, M) => `<span class="labeled"><b>${name}</b>&nbsp;=&nbsp;${matHTML(M)}</span>`;
+
+function showMatrices(segments, route) {
+  document.getElementById("chain").innerHTML =
+    "Матрицы цепочки (сборка с конца строки): <b>" + chainProducts(route).join(", ") + "</b>";
+  document.getElementById("matrices").innerHTML = segments.map((seg, i) => `
+    <div class="matrix-row">
+      <strong>${i+1}. ${seg.letter}</strong>
+      <div class="mats">
+        ${labeled("B", seg.B)}
+        ${labeled("A", seg.A)}
+        ${labeled("M" + (i+1), seg.M)}
+      </div>
+    </div>`).join("");
+}
+
+document.getElementById("draw").addEventListener("click", drawRoute);
+input.addEventListener("keydown", e => { if (e.key === "Enter") drawRoute(); });
+document.querySelectorAll("[data-ex]").forEach(b =>
+  b.addEventListener("click", () => { input.value = b.dataset.ex; drawRoute(); }));
+window.addEventListener("resize", drawRoute);
+
+loadAll().then(drawRoute).catch(e => errorBox.textContent = e.message);
+</script>
+</body>
+</html>
